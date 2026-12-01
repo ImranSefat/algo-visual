@@ -5,11 +5,13 @@ import Link from "next/link";
 import { categories } from "@/algorithms/categories";
 import type { SequenceInputSpec } from "@/algorithms/core/input";
 import { algorithmList } from "@/algorithms/registry";
-import { AUTHOR, GitHubMark, REPO, SOCIAL_LINKS } from "@/components/site/author";
-import { CREDIT_GROUPS, INSPIRATION, type Credit } from "@/components/site/credits";
+import { AUTHOR, GitHubMark, REPO, SOCIAL_LINKS, type ProfileLink } from "@/components/site/author";
+import { CONTRIBUTORS, pullRequestsBy, pullRequestUrl, type Contributor } from "@/components/site/contributors";
+import { CREDIT_GROUPS, INSPIRATION } from "@/components/site/credits";
 import { SiteFooter } from "@/components/site/site-footer";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "About",
@@ -124,26 +126,112 @@ function SectionTitle({ eyebrow, title }: { eyebrow: string; title: string }) {
   );
 }
 
-function CreditRow({ credit }: { credit: Credit }) {
+/** One external link with a line of detail and an optional mono badge: a credit and its license, or a pull request. */
+function LinkRow({ name, href, detail, badge }: { name: string; href: string; detail: string; badge?: string }) {
+  // The arrow sits inline after the last word, so when a long name wraps it stays with the text instead of floating
+  // beside it. The single span keeps the row's size exactly as it was when the arrow was a flex item.
+  const lastSpace = name.lastIndexOf(" ");
   return (
     <li className="flex items-start justify-between gap-4 border-t py-2.5 first:border-t-0 first:pt-0 last:pb-0">
       <div className="min-w-0">
         <a
-          href={credit.href}
+          href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className="group inline-flex items-center gap-1 text-sm font-medium underline-offset-4 hover:underline"
+          className="group inline-flex text-sm font-medium underline-offset-4 hover:underline"
         >
-          {credit.name}
-          <ArrowUpRight className="size-3.5 text-muted-foreground transition-transform group-hover:-translate-y-px group-hover:translate-x-px" />
+          <span>
+            {name.slice(0, lastSpace + 1)}
+            <span className="whitespace-nowrap">
+              {name.slice(lastSpace + 1)}
+              <ArrowUpRight className="ml-1 inline size-3.5 align-[-0.125em] text-muted-foreground transition-transform group-hover:-translate-y-px group-hover:translate-x-px" />
+            </span>
+          </span>
         </a>
-        <p className="text-xs text-muted-foreground">{credit.role}</p>
+        <p className="text-xs text-muted-foreground">{detail}</p>
       </div>
-      {credit.license !== "Inspiration" && (
+      {badge && (
         <span className="mt-0.5 shrink-0 rounded-md border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-          {credit.license}
+          {badge}
         </span>
       )}
+    </li>
+  );
+}
+
+/** Stacked profile links: icon, label and short address. */
+function ProfileLinkList({ links, className }: { links: readonly ProfileLink[]; className?: string }) {
+  return (
+    // grid-cols-1 is minmax(0, 1fr): without it a long address sets the column's minimum width and can't truncate.
+    <ul className={cn("grid grid-cols-1 content-start gap-3", className)}>
+      {links.map(({ label, href, display, Icon }) => (
+        <li key={label}>
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group flex items-center gap-3 rounded-xl border bg-background/40 px-4 py-3 transition-colors hover:border-foreground/20 hover:bg-muted/50"
+          >
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted">
+              <Icon className="size-4" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-medium">{label}</span>
+              <span className="block truncate font-mono text-xs text-muted-foreground">{display}</span>
+            </span>
+            <ArrowUpRight className="ml-auto size-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-px group-hover:translate-x-px" />
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ContributorCard({ contributor: c }: { contributor: Contributor }) {
+  return (
+    <li className="grid grid-cols-1 gap-6 rounded-2xl border bg-card p-5 sm:p-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] md:gap-8">
+      <div>
+        <div className="flex items-center gap-4">
+          <Image
+            src={c.avatar}
+            alt={c.name}
+            width={64}
+            height={64}
+            unoptimized
+            className="size-16 shrink-0 rounded-full bg-muted ring-1 ring-border"
+          />
+          <div className="min-w-0">
+            <h3 className="text-xl font-semibold tracking-tight">{c.name}</h3>
+            <p className="truncate font-mono text-sm text-muted-foreground">@{c.github}</p>
+          </div>
+        </div>
+        <p className="mt-5 text-sm font-medium">{c.role}</p>
+        {c.detail && <p className="text-sm text-pretty text-muted-foreground">{c.detail}</p>}
+        <p className="mt-3 text-sm leading-relaxed text-pretty text-muted-foreground">{c.bio}</p>
+        <ProfileLinkList links={c.links} className="mt-5" />
+      </div>
+      <div className="flex flex-col rounded-xl border bg-background/40 p-4">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h4 className="font-mono text-[11px] tracking-widest text-muted-foreground uppercase">Merged pull requests</h4>
+          <span className="font-mono text-[11px] text-muted-foreground">since {c.since}</span>
+        </div>
+        <ul className="mb-4">
+          {c.contributions.map((item) => (
+            <LinkRow key={item.pr} name={item.title} href={pullRequestUrl(item.pr)} detail={item.detail} badge={`#${item.pr}`} />
+          ))}
+        </ul>
+        <div className="mt-auto border-t pt-3">
+          <a
+            href={pullRequestsBy(c.github)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group inline-flex items-center gap-1 text-sm font-medium underline-offset-4 hover:underline"
+          >
+            Every pull request by @{c.github}
+            <ArrowUpRight className="size-3.5 text-muted-foreground transition-transform group-hover:-translate-y-px group-hover:translate-x-px" />
+          </a>
+        </div>
+      </div>
     </li>
   );
 }
@@ -318,29 +406,31 @@ export default function AboutPage() {
                   </Button>
                 </div>
               </div>
-              <ul className="grid content-start gap-3 lg:pt-8">
-                {SOCIAL_LINKS.map(({ label, href, display, Icon }) => (
-                  <li key={label}>
-                    <a
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="group flex items-center gap-3 rounded-xl border bg-background/40 px-4 py-3 transition-colors hover:border-foreground/20 hover:bg-muted/50"
-                    >
-                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted">
-                        <Icon className="size-4" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-sm font-medium">{label}</span>
-                        <span className="block truncate font-mono text-xs text-muted-foreground">{display}</span>
-                      </span>
-                      <ArrowUpRight className="ml-auto size-4 text-muted-foreground transition-transform group-hover:-translate-y-px group-hover:translate-x-px" />
-                    </a>
-                  </li>
-                ))}
-              </ul>
+              <ProfileLinkList links={SOCIAL_LINKS} className="lg:pt-8" />
             </div>
           </div>
+        </section>
+
+        <section id="contributors" className="scroll-mt-20 py-10">
+          <SectionTitle eyebrow="Contributors" title="Not a one-person project any more" />
+          <p className="mb-6 max-w-2xl text-sm leading-relaxed text-pretty text-muted-foreground">
+            Everyone below has had pull requests merged into the site you are using. Thank you for making it better. Want to
+            join them? Start with the{" "}
+            <a
+              href={REPO.contributing}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-foreground underline underline-offset-4"
+            >
+              contributing guide
+            </a>
+            .
+          </p>
+          <ul className="grid gap-4">
+            {CONTRIBUTORS.map((contributor) => (
+              <ContributorCard key={contributor.github} contributor={contributor} />
+            ))}
+          </ul>
         </section>
 
         <section id="contribute" className="scroll-mt-20 py-10">
@@ -408,7 +498,7 @@ export default function AboutPage() {
                 <h3 className="mb-3 font-mono text-[11px] tracking-widest text-muted-foreground uppercase">{group.title}</h3>
                 <ul>
                   {group.items.map((credit) => (
-                    <CreditRow key={credit.name} credit={credit} />
+                    <LinkRow key={credit.name} name={credit.name} href={credit.href} detail={credit.role} badge={credit.license} />
                   ))}
                 </ul>
               </div>
@@ -417,14 +507,14 @@ export default function AboutPage() {
               <h3 className="mb-3 font-mono text-[11px] tracking-widest text-muted-foreground uppercase">Inspiration</h3>
               <ul>
                 {INSPIRATION.map((credit) => (
-                  <CreditRow key={credit.name} credit={credit} />
+                  <LinkRow key={credit.name} name={credit.name} href={credit.href} detail={credit.role} />
                 ))}
               </ul>
             </div>
           </div>
           <p className="mt-6 text-xs text-muted-foreground">
-            The GitHub and LinkedIn marks are trademarks of their owners and only link to my profiles. Each license is the one
-            the project publishes for the version this site uses.
+            The GitHub and LinkedIn marks are trademarks of their owners and only link to the profiles of people named on this
+            page. Each license is the one the project publishes for the version this site uses.
           </p>
         </section>
       </main>
