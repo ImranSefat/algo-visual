@@ -19,7 +19,7 @@ describe("chat", () => {
     expect(requests).toEqual([
       {
         path: "/api/chat",
-        body: { model: OLLAMA.model, messages: [{ role: "user", content: "Hi" }], think: false, stream: false },
+        body: { model: OLLAMA.model, messages: [{ role: "user", content: "Hi" }], think: false, stream: false, options: { num_ctx: OLLAMA.numCtx } },
       },
     ]);
   });

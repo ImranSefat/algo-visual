@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { callTool } from "../../tool";
-import { runAlgorithmTool } from "../../tools";
-import { ask } from "../ask";
+import { runAlgorithmTool, tools } from "../../tools";
+import { ask, MORE_TOOLS, NO_ANSWER, VALUES_SHOWN } from "../ask";
 import type { Message } from "../client";
 import { OLLAMA } from "../config";
 import { SYSTEM_PROMPT } from "../prompt";
@@ -28,7 +28,7 @@ describe("ask", () => {
 
     const sent: Message[] = [{ role: "system", content: SYSTEM_PROMPT }, ...history, { role: "user", content: "Is merge sort stable?" }];
     expect(requests).toEqual([
-      { path: "/api/chat", body: { model: OLLAMA.model, messages: sent, tools: toOllamaTools(), think: OLLAMA.think, stream: false } },
+      { path: "/api/chat", body: { model: OLLAMA.model, messages: sent, tools: toOllamaTools(), think: OLLAMA.think, stream: false, options: { num_ctx: OLLAMA.numCtx } } },
     ]);
     expect(result.answer).toBe("Yes, merge sort is stable.");
     expect(result.messages).toEqual([...sent, { role: "assistant", content: "Yes, merge sort is stable." }]);
@@ -58,7 +58,12 @@ describe("ask", () => {
       { role: "system", content: SYSTEM_PROMPT },
       { role: "user", content: "How many swaps does quick sort make on 50 reversed numbers?" },
       { role: "assistant", content: "", ...toolCall("run_algorithm", args) },
-      { role: "tool", tool_name: "run_algorithm", content: JSON.stringify(output) },
+      // The counters arrive whole; the 50 sorted values are cut to the first 5.
+      {
+        role: "tool",
+        tool_name: "run_algorithm",
+        content: JSON.stringify({ ...output, result: { ...output.result, values: output.result.values?.slice(0, 5), valuesShown: "5 of 50" } }),
+      },
     ];
     expect(requests).toHaveLength(2);
     // The tools go with the question; the second request asks for an answer, so it leaves them out.
@@ -88,10 +93,36 @@ describe("ask", () => {
     expect(requests[3].body?.messages.at(-1)).toEqual({
       role: "tool",
       tool_name: "sort_numbers",
-      content: 'Unknown tool "sort_numbers". The tools are: run_algorithm, make_link.',
+      content: `Unknown tool "sort_numbers". The tools are: ${tools.map((tool) => tool.name).join(", ")}.`,
     });
     expect(badSlug.answer).toBe("There is no slow-sort.");
     expect(unknownTool.answer).toBe("I can't sort numbers directly.");
+  });
+
+  it("cuts long value lists for sorting and searching, but sends a data structure's contents whole", async () => {
+    const heap = { slug: "min-heap" };
+    fakeOllama([toolCall("run_algorithm", heap), "Done."]);
+
+    const result = await ask("What is in the min-heap?");
+
+    // The heap's contents can be the answer, so all of them reach the model, more than VALUES_SHOWN included.
+    const sent = result.messages.find((message) => message.role === "tool");
+    expect(sent?.content).toBe(JSON.stringify(callTool(runAlgorithmTool, heap)));
+    expect(JSON.parse(sent?.content ?? "{}").result.values.length).toBeGreaterThan(VALUES_SHOWN);
+  });
+
+  it("says so when the model gives no answer after the tool round, instead of returning an empty answer", async () => {
+    const args = { slug: "quick-sort" };
+    const { requests } = fakeOllama([toolCall("run_algorithm", args), "  ", toolCall("run_algorithm", args), toolCall("make_link", args)]);
+
+    const empty = await ask("How many swaps does quick sort make?");
+    const moreTools = await ask("How many swaps does quick sort make?");
+
+    expect(empty.answer).toBe(NO_ANSWER);
+    expect(moreTools.answer).toBe(MORE_TOOLS);
+    // One round only: the tool the model asks for in its second reply is not run, and the model is not asked again.
+    expect(requests).toHaveLength(4);
+    expect(moreTools.messages.filter((message) => message.role === "tool")).toHaveLength(1);
   });
 
   // #13

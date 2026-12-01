@@ -77,7 +77,7 @@ OLLAMA_MODEL=llama3.1:8b pnpm agent:check # another model; OLLAMA_HOST if Ollama
 
 | File | What it does |
 | --- | --- |
-| `ollama/config.ts` | Where Ollama runs and which model answers (`OLLAMA_HOST`, `OLLAMA_MODEL`), and whether thinking is on |
+| `ollama/config.ts` | Where Ollama runs and which model answers (`OLLAMA_HOST`, `OLLAMA_MODEL`), whether thinking is on, and the context size (`OLLAMA_NUM_CTX`, 8192 by default because the tool definitions alone take about 3,840 tokens) |
 | `ollama/client.ts` | `chat({ messages, tools })`: sends the conversation to Ollama and returns the model's reply, with errors that say what to do. Also the message types |
 | `ollama/to-ollama-tools.ts` | The working tools in the format Ollama expects |
 | `ollama/check.ts` | What `pnpm agent:check` runs |
@@ -90,6 +90,6 @@ OLLAMA_MODEL=llama3.1:8b pnpm agent:check # another model; OLLAMA_HOST if Ollama
 
 - Tests never call the real Ollama. Use `fakeOllama`, so `pnpm test` passes on any machine, CI included.
 - Ollama passes only some JSON Schema fields to the model and drops the rest (`oneOf`, `const`, limits). `to-ollama-tools.ts` rewrites the ones that matter. Without that, `qwen3:8b` sent wrong arguments in all 9 test questions; with it, right in all 24 (six input kinds). If a new tool's arguments keep coming back wrong, look there first.
-- Models still get arguments wrong sometimes. That's expected: the tool throws a `ToolError` that says what is wrong, and from #12 on `ask()` sends it back so the model can fix its call.
+- Models still get arguments wrong sometimes. That's expected: the tool throws a `ToolError` that says what is wrong, and from #12 on `ask()` sends it back so the model can explain it. Fixing the call needs another round with the tools, which comes with #13.
 - The first request after a while is slow (several seconds) because Ollama loads the model into memory. Later ones are quick.
 - Ollama's docs: [chat API](https://docs.ollama.com/api/chat), [tool calling](https://docs.ollama.com/capabilities/tool-calling).

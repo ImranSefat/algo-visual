@@ -42,7 +42,8 @@ export class OllamaError extends Error {
 
 /** Sends the conversation to the model and returns its reply. One request, no streaming. */
 export async function chat({ messages, tools, model = OLLAMA.model, think = OLLAMA.think }: ChatRequest): Promise<AssistantMessage> {
-  const reply = await request<{ message: AssistantMessage }>("/api/chat", { model, messages, tools, think, stream: false }, model);
+  const body = { model, messages, tools, think, stream: false, options: { num_ctx: OLLAMA.numCtx } };
+  const reply = await request<{ message: AssistantMessage }>("/api/chat", body, model);
   return reply.message;
 }
 
