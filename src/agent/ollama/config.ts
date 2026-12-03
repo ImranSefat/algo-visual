@@ -13,6 +13,13 @@ export const OLLAMA = {
    * Off by default so answers come back quickly. Worth trying both in #15.
    */
   think: false,
+  /**
+   * How many tokens the model reads per request. Ollama's default is 4096, but the tool definitions alone take about
+   * 3,840 tokens on qwen3:8b, so a tool result pushed the question out of the request. With 8192, a full min-heap
+   * result (about 6,700 tokens with the tools) was answered correctly 3 times out of 3, and qwen3:8b used 5.8 GB.
+   * Override with OLLAMA_NUM_CTX.
+   */
+  numCtx: Number(process.env.OLLAMA_NUM_CTX) || 8192,
 };
 
 /**
