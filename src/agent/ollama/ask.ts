@@ -53,28 +53,6 @@ export async function ask(question: string, history: Message[] = []): Promise<As
   return { answer: answerFrom(reply), messages };
 }
 
-/** How many of a result's values the model sees. A question about counters doesn't need the rest. */
-export const VALUES_SHOWN = 5;
-
-/**
- * Shortens a long `result.values` list before it goes to the model, and says how many there were. Measured on
- * qwen3:8b: a 500-value run_algorithm result takes about 1,700 prompt tokens, and every follow-up question sends it
- * again, on top of about 3,840 tokens of tool definitions.
- *
- * Only for sorting and searching, where `values` is a copy of the data the counters already describe. For data
- * structures, `values` is the structure's contents (a heap, a stack), which can be the answer, so it is sent whole.
- * The full list is not kept: running the same input again gives the same values, and `link` shows them on the site.
- */
-function forModel(output: unknown): unknown {
-  if (!output || typeof output !== "object" || !("result" in output)) return output;
-  if (!("category" in output) || (output.category !== "sorting" && output.category !== "searching")) return output;
-  const result = output.result;
-  if (!result || typeof result !== "object" || !("values" in result)) return output;
-  const values = result.values;
-  if (!Array.isArray(values) || values.length <= VALUES_SHOWN) return output;
-  return { ...output, result: { ...result, values: values.slice(0, VALUES_SHOWN), valuesShown: `${VALUES_SHOWN} of ${values.length}` } };
-}
-
 /** The reply's words, or a message that says why there are none (empty reply, or it still wants tools). */
 function answerFrom(reply: AssistantMessage): string {
   if (reply.tool_calls?.length) return MORE_TOOLS;
@@ -94,7 +72,7 @@ function runToolCall(call: ToolCall): ToolMessage {
     return { role: "tool", tool_name: name, content: `Unknown tool "${name}". The tools are: ${names}.` };
   }
   try {
-    return { role: "tool", tool_name: name, content: JSON.stringify(forModel(callTool(tool, call.function.arguments))) ?? "null" };
+    return { role: "tool", tool_name: name, content: JSON.stringify(callTool(tool, call.function.arguments)) ?? "null" };
   } catch (error) {
     if (!(error instanceof ToolError)) throw error;
     return { role: "tool", tool_name: name, content: error.message };

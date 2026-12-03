@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { callTool } from "../../tool";
 import { runAlgorithmTool, tools } from "../../tools";
-import { ask, MORE_TOOLS, NO_ANSWER, VALUES_SHOWN } from "../ask";
+import { ask, MORE_TOOLS, NO_ANSWER } from "../ask";
 import type { Message } from "../client";
 import { OLLAMA } from "../config";
 import { SYSTEM_PROMPT } from "../prompt";
@@ -58,12 +58,8 @@ describe("ask", () => {
       { role: "system", content: SYSTEM_PROMPT },
       { role: "user", content: "How many swaps does quick sort make on 50 reversed numbers?" },
       { role: "assistant", content: "", ...toolCall("run_algorithm", args) },
-      // The counters arrive whole; the 50 sorted values are cut to the first 5.
-      {
-        role: "tool",
-        tool_name: "run_algorithm",
-        content: JSON.stringify({ ...output, result: { ...output.result, values: output.result.values?.slice(0, 5), valuesShown: "5 of 50" } }),
-      },
+      // The whole result: the sorted values can be the answer too.
+      { role: "tool", tool_name: "run_algorithm", content: JSON.stringify(output) },
     ];
     expect(requests).toHaveLength(2);
     // The tools go with the question; the second request asks for an answer, so it leaves them out.
@@ -99,16 +95,18 @@ describe("ask", () => {
     expect(unknownTool.answer).toBe("I can't sort numbers directly.");
   });
 
-  it("cuts long value lists for sorting and searching, but sends a data structure's contents whole", async () => {
-    const heap = { slug: "min-heap" };
-    fakeOllama([toolCall("run_algorithm", heap), "Done."]);
+  it("sends a follow-up with the tools and the earlier tool turn in the history", async () => {
+    const args = { slug: "quick-sort", input: { kind: "array", size: 50, distribution: "reversed" } };
+    const { requests } = fakeOllama([toolCall("run_algorithm", args), "Quick Sort made 133 swaps.", "Bubble Sort made 1,209 swaps."]);
 
-    const result = await ask("What is in the min-heap?");
+    const first = await ask("How many swaps does quick sort make on 50 reversed numbers?");
+    await ask("And bubble sort on the same input?", first.messages);
 
-    // The heap's contents can be the answer, so all of them reach the model, more than VALUES_SHOWN included.
-    const sent = result.messages.find((message) => message.role === "tool");
-    expect(sent?.content).toBe(JSON.stringify(callTool(runAlgorithmTool, heap)));
-    expect(JSON.parse(sent?.content ?? "{}").result.values.length).toBeGreaterThan(VALUES_SHOWN);
+    // The follow-up is a new question, so the tools go with it, and the model still sees the earlier tool turn.
+    const followUp = requests[2].body;
+    expect(followUp?.tools).toEqual(toOllamaTools());
+    expect(followUp?.messages).toEqual([...first.messages, { role: "user", content: "And bubble sort on the same input?" }]);
+    expect(followUp?.messages.map((message) => message.role)).toEqual(["system", "user", "assistant", "tool", "assistant", "user"]);
   });
 
   it("says so when the model gives no answer after the tool round, instead of returning an empty answer", async () => {
