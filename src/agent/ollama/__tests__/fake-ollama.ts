@@ -4,7 +4,7 @@ import type { AssistantMessage, Message, OllamaTool, ToolCall } from "../client"
 /** What the code sent to Ollama, as the tests see it. */
 export type FakeRequest = {
   path: string;
-  body?: { model: string; messages: Message[]; tools?: OllamaTool[]; think?: boolean; stream?: boolean };
+  body?: { model: string; messages: Message[]; tools?: OllamaTool[]; think?: boolean; stream?: boolean; options?: { num_ctx?: number } };
 };
 
 /** One reply from the fake model: an answer in words, some tool calls, or a raw HTTP response for error cases. */
