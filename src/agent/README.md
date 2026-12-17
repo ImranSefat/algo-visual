@@ -25,7 +25,8 @@ pnpm test src/agent                                 # the tests for this folder
 | `counters.ts` | What each counter measures (the counters table) |
 | `tools/run-algorithm.ts` | The complete worked example. Copy its shape for a new tool |
 | `tools/make-link.ts` | The second complete tool |
-| `tools/list-algorithms.ts`, `tools/get-algorithm.ts`, `tools/profile-input.ts` | Planned: schema and description done, body marked `TODO` |
+| `tools/list-algorithms.ts` | Lists every algorithm with its input kind, complexity and counter names. The model calls it when it is not sure of a slug |
+| `tools/get-algorithm.ts`, `tools/profile-input.ts` | Planned: schema and description done, body marked `TODO` |
 | `tools/index.ts` | `tools` (working) and `planned` (not yet) |
 | `playground.ts` | What `pnpm agent` runs |
 | `ollama/` | The local chat that lets a model call these tools. See [Ollama chat](#ollama-chat) |
@@ -43,10 +44,9 @@ Running an algorithm to the end without keeping its steps is `runToEnd` in `src/
 
 Good first tools, one pull request each. Each file has a `TODO` comment with the steps, and `__tests__/tools.test.ts` has an `it.todo` for each to turn into a real test. Everything is tracked in issue #9.
 
-1. `tools/list-algorithms.ts` (#17)
-2. `tools/profile-input.ts` (#18)
-3. `tools/get-algorithm.ts` (#19)
-4. New tools: `compare_algorithms` (#20) and `measure_growth` (#21)
+1. `tools/profile-input.ts` (#18)
+2. `tools/get-algorithm.ts` (#19)
+3. New tools: `compare_algorithms` (#20) and `measure_growth` (#21)
 
 When a tool works, move it from `planned` to `tools` in `tools/index.ts`. `pnpm lint`, `pnpm test` and `pnpm build` must pass before the pull request.
 
@@ -77,7 +77,7 @@ OLLAMA_MODEL=llama3.1:8b pnpm agent:check # another model; OLLAMA_HOST if Ollama
 
 | File | What it does |
 | --- | --- |
-| `ollama/config.ts` | Where Ollama runs and which model answers (`OLLAMA_HOST`, `OLLAMA_MODEL`), whether thinking is on, and the context size (`OLLAMA_NUM_CTX`, 8192 by default because the tool definitions alone take about 3,840 tokens) |
+| `ollama/config.ts` | Where Ollama runs and which model answers (`OLLAMA_HOST`, `OLLAMA_MODEL`), whether thinking is on, and the context size (`OLLAMA_NUM_CTX`, 8192 by default because the tool definitions alone take about 3,960 tokens with three tools) |
 | `ollama/client.ts` | `chat({ messages, tools })`: sends the conversation to Ollama and returns the model's reply, with errors that say what to do. Also the message types |
 | `ollama/to-ollama-tools.ts` | The working tools in the format Ollama expects |
 | `ollama/check.ts` | What `pnpm agent:check` runs |

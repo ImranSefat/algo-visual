@@ -21,7 +21,7 @@ export const MORE_TOOLS = "The model wanted to run more tools than this version 
  * then answers from it. A tool error goes back too, so the model can explain it; fixing the call needs another
  * round with the tools, which comes with #13. This is one round only, so the second request leaves the tools out.
  *
- * Context size matters here. The tool definitions alone take about 3,840 tokens on qwen3:8b, so with Ollama's
+ * Context size matters here. The tool definitions alone take about 3,960 tokens on qwen3:8b, so with Ollama's
  * default num_ctx of 4096 a tool result pushed the system prompt and the question out, and the model replied empty
  * or answered something else. config.ts now sets num_ctx to 8192 (see OLLAMA.numCtx).
  *
@@ -34,7 +34,7 @@ export const MORE_TOOLS = "The model wanted to run more tools than this version 
  *
  * #13, keep going until the model answers:
  *  6. Repeat steps 4 and 5 until a reply has no `tool_calls`, at most MAX_TURNS times (say 8). If it hits the
- *     limit, return an answer that says so instead of looping forever. Every round sends the tools (about 3,840
+ *     limit, return an answer that says so instead of looping forever. Every round sends the tools (about 3,960
  *     tokens) plus the results so far, so check the total against OLLAMA.numCtx.
  */
 export async function ask(question: string, history: Message[] = []): Promise<AskResult> {

@@ -7,7 +7,7 @@ import { specFromQuery, urlParsers } from "../../lib/url-state";
 import { counterNames } from "../counters";
 import { SITE_URL, visualizerLink } from "../links";
 import { callTool, ToolError } from "../tool";
-import { makeLinkTool, planned, runAlgorithmTool, tools } from "../tools";
+import { listAlgorithmsTool, makeLinkTool, planned, runAlgorithmTool, tools } from "../tools";
 
 const load = createLoader(urlParsers);
 const run = (raw: unknown) => callTool(runAlgorithmTool, raw);
@@ -85,6 +85,55 @@ describe("run_algorithm", () => {
   });
 });
 
+describe("list_algorithms", () => {
+  const list = (raw: unknown = {}) => callTool(listAlgorithmsTool, raw);
+
+  it("lists every algorithm with its input kind, complexity and counter names", () => {
+    const all = list();
+    expect(all.map((entry) => entry.slug)).toEqual(algorithmList.map((meta) => meta.slug));
+    // Written out by hand, so the test does not just repeat the implementation.
+    expect(all.find((entry) => entry.slug === "quick-sort")).toEqual({
+      slug: "quick-sort",
+      name: "Quick Sort",
+      category: "sorting",
+      inputKind: "array",
+      complexity: {
+        time: { best: "O(n log n)", average: "O(n log n)", worst: "O(n²)" },
+        space: "O(log n)",
+        stable: false,
+        inPlace: true,
+      },
+      counters: ["comparisons", "swaps"],
+    });
+    for (const entry of all) expect(entry.counters.length, entry.slug).toBeGreaterThan(0);
+  });
+
+  it("leaves out stable and inPlace when an algorithm does not declare them", () => {
+    const undeclared = algorithmList.filter((meta) => !("stable" in meta.complexity));
+    expect(undeclared.length).toBeGreaterThan(0);
+    for (const meta of undeclared) {
+      const entry = list().find((e) => e.slug === meta.slug)!;
+      expect("stable" in entry.complexity, meta.slug).toBe(false);
+      expect("inPlace" in entry.complexity, meta.slug).toBe("inPlace" in meta.complexity);
+    }
+  });
+
+  it("filters by category", () => {
+    const categories = ["sorting", "searching", "structures", "graphs", "dp"] as const;
+    const parts = categories.map((category) => list({ category }));
+    for (const [i, part] of parts.entries()) {
+      expect(part.length, categories[i]).toBeGreaterThan(0);
+      for (const entry of part) expect(entry.category).toBe(categories[i]);
+    }
+    // The five categories together are the full list.
+    expect(parts.flat().map((e) => e.slug).sort()).toEqual(list().map((e) => e.slug).sort());
+  });
+
+  it("rejects an unknown category", () => {
+    expect(() => list({ category: "trees" })).toThrow(ToolError);
+  });
+});
+
 describe("make_link", () => {
   it("links compare mode with both algorithms on the same input", () => {
     const out = callTool(makeLinkTool, {
@@ -122,8 +171,6 @@ describe("tool list", () => {
   });
 
   // Planned tools: turn each of these into a real test when the tool is built.
-  it.todo("list_algorithms lists every algorithm with its input kind, complexity and counter names");
-  it.todo("list_algorithms filters by category");
   it.todo("get_algorithm returns the description and complexity, and the source only when asked");
   it.todo("profile_input reports size, range, duplicates and how sorted the values are");
 });
