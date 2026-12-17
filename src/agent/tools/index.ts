@@ -6,10 +6,10 @@ import { profileInputTool } from "./profile-input";
 import { runAlgorithmTool } from "./run-algorithm";
 
 /** Tools that work. Every consumer (MCP server, Advisor, LangGraph) registers exactly this list. */
-export const tools: Tool[] = [runAlgorithmTool, makeLinkTool];
+export const tools: Tool[] = [listAlgorithmsTool, runAlgorithmTool, makeLinkTool];
 
 /** Tools with a schema and a description but no body yet. Move one up when it is built. */
-export const planned: Tool[] = [listAlgorithmsTool, getAlgorithmTool, profileInputTool];
+export const planned: Tool[] = [getAlgorithmTool, profileInputTool];
 
 export function findTool(name: string): Tool | undefined {
   return [...tools, ...planned].find((tool) => tool.name === name);
